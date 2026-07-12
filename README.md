@@ -41,9 +41,15 @@ Plain data, so `assoc`, `merge`, `print`, `read` all work as expected.
 (r/ok? (r/ok 42))    ;; => true
 (r/err? (r/err "x")) ;; => true
 
+(r/result? (r/ok 42)) ;; => true
+(r/result? 42)        ;; => false
+
 (r/unwrap (r/ok 42))        ;; => 42
 (r/unwrap (r/err "reason"))  ;; => "reason"
 ```
+
+`ok?` / `err?` / `unwrap` assume their argument is a result; behavior on
+other values is undefined.
 
 ### then — Transform Success Values
 
@@ -59,6 +65,10 @@ Plain data, so `assoc`, `merge`, `print`, `read` all work as expected.
 ;; => [:err "too big"]
 ```
 
+Note: any vector whose first element is `:ok` or `:err` is treated as a
+result. Data of that exact shape cannot be returned as a plain success
+value — wrap it explicitly, e.g. `(r/ok [:err "just data"])`.
+
 ### recover — Transform Failure Values
 
 ```clojure
@@ -67,6 +77,10 @@ Plain data, so `assoc`, `merge`, `print`, `read` all work as expected.
 
 (r/recover (r/ok 42) (fn [_] (r/ok "default")))
 ;; => [:ok 42]  (passes through unchanged)
+
+;; Plain return values are wrapped in ok, same as then
+(r/recover (r/err "fail") (fn [_] "default"))
+;; => [:ok "default"]
 ```
 
 ### branch — Branch on Success/Failure
@@ -123,7 +137,13 @@ Plain data, so `assoc`, `merge`, `print`, `read` all work as expected.
 ;; => [:ok 2]
 
 (r/->result (/ 10 0))
-;; => [:err {:type :exception, :message "Divide by zero"}]
+;; => [:err {:type :exception, :message "Divide by zero",
+;;           :data nil, :exception #error {...}}]
+
+;; ex-data and the original exception are preserved
+(r/->result (throw (ex-info "boom" {:code 42})))
+;; => [:err {:type :exception, :message "boom",
+;;           :data {:code 42}, :exception #error {...}}]
 ```
 
 ## Aliases (Symbolic)

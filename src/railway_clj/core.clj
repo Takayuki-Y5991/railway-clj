@@ -16,17 +16,23 @@
   [:err reason])
 
 (defn ok?
-  "結果が成功かどうかを判定する。"
+  "結果が成功かどうかを判定する。result 以外の値を渡した場合の動作は未定義。"
   [[tag]]
   (= :ok tag))
 
 (defn err?
-  "結果が失敗かどうかを判定する。"
+  "結果が失敗かどうかを判定する。result 以外の値を渡した場合の動作は未定義。"
   [[tag]]
   (= :err tag))
 
+(defn result?
+  "値が result([:ok ...] / [:err ...])かどうかを判定する。"
+  [v]
+  (and (vector? v) (boolean (#{:ok :err} (first v)))))
+
 (defn unwrap
-  "結果から値を取り出す。ok なら成功値、err なら失敗理由を返す。"
+  "結果から値を取り出す。ok なら成功値、err なら失敗理由を返す。
+   result 以外の値を渡した場合の動作は未定義。"
   [[_ v]]
   v)
 
@@ -34,23 +40,29 @@
 ;; 操作
 ;; ---------------------------------------------------------------------------
 
+(defn- normalize
+  "result はそのまま、plain value は ok で包む。"
+  [v]
+  (if (result? v) v (ok v)))
+
 (defn then
   "成功値に関数を適用する。失敗はそのまま通す。
    f が [:ok ...] / [:err ...] を返した場合はそのまま、
-   plain value を返した場合は ok で包む。"
+   plain value を返した場合は ok で包む。
+   注意: 先頭が :ok / :err のベクタは result と見なされるため、
+   そのような形のデータを成功値として返すことはできない。"
   [result f]
   (if (ok? result)
-    (let [v (f (unwrap result))]
-      (if (and (vector? v) (#{:ok :err} (first v)))
-        v
-        (ok v)))
+    (normalize (f (unwrap result)))
     result))
 
 (defn recover
-  "失敗値に関数を適用する。成功はそのまま通す。"
+  "失敗値に関数を適用する。成功はそのまま通す。
+   f の戻り値は then と同様に正規化される
+   (result はそのまま、plain value は ok で包む)。"
   [result f]
   (if (err? result)
-    (f (unwrap result))
+    (normalize (f (unwrap result)))
     result))
 
 (defn branch
@@ -79,13 +91,17 @@
 
 (defmacro ->result
   "例外を catch して [:err ...] に変換する。
-   正常終了時は [:ok value] を返す。"
+   正常終了時は [:ok value] を返す。
+   失敗理由には :message に加えて ex-data(:data)と
+   例外オブジェクトそのもの(:exception)を保持する。"
   [& body]
   `(try
      (ok (do ~@body))
      (catch Exception e#
        (err {:type :exception
-             :message (.getMessage e#)}))))
+             :message (.getMessage e#)
+             :data (ex-data e#)
+             :exception e#}))))
 
 ;; ---------------------------------------------------------------------------
 ;; エイリアス（記号版）

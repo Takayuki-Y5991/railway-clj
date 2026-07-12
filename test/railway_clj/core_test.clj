@@ -1,6 +1,6 @@
 (ns railway-clj.core-test
   (:require
-   [railway-clj.core :refer [ok err ok? err? unwrap then recover branch or-else pipeline ->result]]
+   [railway-clj.core :refer [ok err ok? err? result? unwrap then recover branch or-else pipeline ->result]]
    [clojure.test :refer [deftest is testing]]))
 
 ;; ---------------------------------------------------------------------------
@@ -37,6 +37,16 @@
   (testing "err? returns false for [:ok ...]"
     (is (false? (err? (ok 1))))))
 
+(deftest result?-test
+  (testing "result? returns true for results"
+    (is (true? (result? (ok 1))))
+    (is (true? (result? (err "fail")))))
+  (testing "result? returns false for plain values"
+    (is (false? (result? 42)))
+    (is (false? (result? nil)))
+    (is (false? (result? {:a 1})))
+    (is (false? (result? [:other 1])))))
+
 ;; ---------------------------------------------------------------------------
 ;; 2.3 unwrap
 ;; ---------------------------------------------------------------------------
@@ -71,7 +81,9 @@
     (is (= (ok "recovered")
            (recover (err "fail") (fn [_] (ok "recovered"))))))
   (testing "passes success through unchanged"
-    (is (= (ok 42) (recover (ok 42) (fn [_] (ok "recovered")))))))
+    (is (= (ok 42) (recover (ok 42) (fn [_] (ok "recovered"))))))
+  (testing "wraps plain return value in ok (same normalization as then)"
+    (is (= (ok "fixed") (recover (err "fail") (fn [_] "fixed"))))))
 
 ;; ---------------------------------------------------------------------------
 ;; 2.6 branch
@@ -124,7 +136,13 @@
     (let [result (->result (/ 1 0))]
       (is (err? result))
       (is (= :exception (:type (unwrap result))))
-      (is (string? (:message (unwrap result)))))))
+      (is (string? (:message (unwrap result))))))
+  (testing "preserves ex-data and the exception object"
+    (let [result (->result (throw (ex-info "boom" {:code 42})))
+          reason (unwrap result)]
+      (is (= "boom" (:message reason)))
+      (is (= {:code 42} (:data reason)))
+      (is (instance? clojure.lang.ExceptionInfo (:exception reason))))))
 
 ;; ---------------------------------------------------------------------------
 ;; 2.10 -> + then inline pipeline
