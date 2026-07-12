@@ -1,6 +1,6 @@
 # railway-clj
 
-[![Version](https://img.shields.io/badge/version-0.2.0-blue.svg)](https://github.com/Takayuki-Y5991/railway-clj)
+[![Version](https://img.shields.io/badge/version-0.3.0-blue.svg)](https://github.com/Takayuki-Y5991/railway-clj)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 
 Minimal Railway Oriented Programming for Clojure.
@@ -14,7 +14,7 @@ Minimal Railway Oriented Programming for Clojure.
 ## Installation
 
 ```clojure
-[org.clojars.konkon/railway-clj "0.2.0"]
+[org.clojars.konkon/railway-clj "0.3.0"]
 ```
 
 ## Data Representation
