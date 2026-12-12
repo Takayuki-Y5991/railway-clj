@@ -91,12 +91,15 @@
 
 (defmacro ->result
   "例外を catch して [:err ...] に変換する。
+   InterruptedException はそのまま再送出する。
    正常終了時は [:ok value] を返す。
    失敗理由には :message に加えて ex-data(:data)と
    例外オブジェクトそのもの(:exception)を保持する。"
   [& body]
   `(try
      (ok (do ~@body))
+     (catch InterruptedException e#
+       (throw e#))
      (catch Exception e#
        (err {:type :exception
              :message (.getMessage e#)

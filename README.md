@@ -1,6 +1,6 @@
 # railway-clj
 
-[![Version](https://img.shields.io/badge/version-0.3.0-blue.svg)](https://github.com/Takayuki-Y5991/railway-clj)
+[![Version](https://img.shields.io/badge/version-0.3.1-blue.svg)](https://github.com/Takayuki-Y5991/railway-clj)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 
 Minimal Railway Oriented Programming for Clojure.
@@ -14,7 +14,7 @@ Minimal Railway Oriented Programming for Clojure.
 ## Installation
 
 ```clojure
-[org.clojars.konkon/railway-clj "0.3.0"]
+[org.clojars.konkon/railway-clj "0.3.1"]
 ```
 
 ## Data Representation
@@ -26,7 +26,16 @@ Results are expressed as tagged tuples:
 [:err reason]  ;; failure
 ```
 
-Plain data, so `assoc`, `merge`, `print`, `read` all work as expected.
+The vectors support ordinary Clojure data operations. EDN round trips work
+when their contents are EDN values:
+
+```clojure
+(require '[clojure.edn :as edn] '[railway-clj.core :as r])
+(edn/read-string (pr-str (r/ok 42))) ;; => [:ok 42]
+```
+
+An exception object, such as the one stored by `->result`, is not EDN and
+cannot be round-tripped this way; remove or transform it before serialization.
 
 ## API
 
@@ -42,6 +51,8 @@ Plain data, so `assoc`, `merge`, `print`, `read` all work as expected.
 (r/err? (r/err "x")) ;; => true
 
 (r/result? (r/ok 42)) ;; => true
+(r/result? [:ok])     ;; => true
+(r/result? [:err 1 2]) ;; => true
 (r/result? 42)        ;; => false
 
 (r/unwrap (r/ok 42))        ;; => 42
@@ -50,6 +61,8 @@ Plain data, so `assoc`, `merge`, `print`, `read` all work as expected.
 
 `ok?` / `err?` / `unwrap` assume their argument is a result; behavior on
 other values is undefined.
+`result?` checks only that a value is a vector beginning with `:ok` or
+`:err`; it does not validate its length or contents.
 
 ### then — Transform Success Values
 
@@ -145,6 +158,9 @@ value — wrap it explicitly, e.g. `(r/ok [:err "just data"])`.
 ;; => [:err {:type :exception, :message "boom",
 ;;           :data {:code 42}, :exception #error {...}}]
 ```
+
+`InterruptedException` is rethrown unchanged, so interruption is not turned
+into a recoverable failure. Other `Exception` instances are converted as above.
 
 ## Aliases (Symbolic)
 
