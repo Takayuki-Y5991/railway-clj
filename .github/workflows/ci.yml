@@ -95,3 +95,55 @@ jobs:
 
       - name: Run coverage
         run: lein cloverage
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    needs: [test, lint, coverage]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check version change
+        id: version
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          version() {
+            git show "$1:project.clj" | sed -n 's/^(defproject [^ ]* "\([^"]*\)".*/\1/p'
+          }
+          current=$(version HEAD)
+          test -n "$current"
+          if [[ "$BEFORE" =~ ^0+$ ]]; then
+            previous=''
+          else
+            git cat-file -e "$BEFORE^{commit}" 2>/dev/null || git fetch origin "$BEFORE"
+            previous=$(version "$BEFORE")
+            test -n "$previous"
+          fi
+          if [ "$previous" != "$current" ]; then
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up JDK
+        if: steps.version.outputs.changed == 'true'
+        uses: actions/setup-java@v4
+        with:
+          java-version: "17"
+          distribution: "temurin"
+
+      - name: Install Leiningen
+        if: steps.version.outputs.changed == 'true'
+        run: |
+          wget https://raw.githubusercontent.com/technomancy/leiningen/stable/bin/lein
+          chmod +x lein
+          sudo mv lein /usr/local/bin/
+          lein version
+
+      - name: Publish to Clojars
+        if: steps.version.outputs.changed == 'true'
+        env:
+          CLOJARS_USERNAME: ${{ secrets.CLOJARS_USERNAME }}
+          CLOJARS_PASSWORD: ${{ secrets.CLOJARS_PASSWORD }}
+        run: lein publish

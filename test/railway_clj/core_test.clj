@@ -40,7 +40,9 @@
 (deftest result?-test
   (testing "result? returns true for results"
     (is (true? (result? (ok 1))))
-    (is (true? (result? (err "fail")))))
+    (is (true? (result? (err "fail"))))
+    (is (true? (result? [:ok])))
+    (is (true? (result? [:err 1 2]))))
   (testing "result? returns false for plain values"
     (is (false? (result? 42)))
     (is (false? (result? nil)))
@@ -142,7 +144,16 @@
           reason (unwrap result)]
       (is (= "boom" (:message reason)))
       (is (= {:code 42} (:data reason)))
-      (is (instance? clojure.lang.ExceptionInfo (:exception reason))))))
+      (is (instance? clojure.lang.ExceptionInfo (:exception reason)))))
+  (testing "interruption escapes unchanged without invoking recovery"
+    (let [interruption (InterruptedException. "interrupted")
+          recovered? (atom false)
+          caught (try
+                   (recover (->result (throw interruption))
+                            (fn [_] (reset! recovered? true)))
+                   (catch InterruptedException e e))]
+      (is (identical? interruption caught))
+      (is (false? @recovered?)))))
 
 ;; ---------------------------------------------------------------------------
 ;; 2.10 -> + then inline pipeline
